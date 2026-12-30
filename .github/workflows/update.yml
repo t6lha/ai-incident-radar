@@ -1,5 +1,11 @@
 name: Update incidents
 on:
+  schedule:
+    - cron: '13,43 * * * *' # off the hour, when GitHub is less busy
+    - cron: '2 4 * * *' # 06:02 in South Africa: new password
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
   workflow_dispatch:
     inputs:
       resend:
