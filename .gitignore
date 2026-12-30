@@ -1,0 +1,6 @@
+node_modules/
+*.tmp
+# Never publish these: readable incident data
+data/
+site/data.json
+site/data.enc

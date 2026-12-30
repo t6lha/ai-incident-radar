@@ -1,0 +1,74 @@
+name: Update incidents
+on:
+  workflow_dispatch:
+    inputs:
+      resend:
+        description: Email today's password again
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - name: Open saved history
+        env:
+          SITE_SECRET: ${{ secrets.SITE_SECRET }}
+        run: |
+          mkdir -p data
+          code=0; git ls-remote --exit-code --heads origin state > /dev/null || code=$?
+          if [ "$code" = 0 ]; then git fetch --depth 1 origin state && git show FETCH_HEAD:state.enc > data/state.enc
+          elif [ "$code" != 2 ]; then exit "$code"; fi # 2 means there is no history yet
+          node src/lock.mjs open
+      - name: Collect
+        run: npm run collect
+        continue-on-error: true # the password must still change if every source is down
+      - name: Encrypt with today's password
+        env:
+          SITE_SECRET: ${{ secrets.SITE_SECRET }}
+        run: npm run seal
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Email today's password
+        id: email
+        continue-on-error: true
+        env:
+          SITE_SECRET: ${{ secrets.SITE_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          SITE_URL: ${{ steps.deploy.outputs.page_url }}
+          RESEND_EMAIL: ${{ inputs.resend }}
+        run: node src/notify.mjs
+      - name: Save encrypted history
+        env:
+          SITE_SECRET: ${{ secrets.SITE_SECRET }}
+        run: |
+          node src/lock.mjs save
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # One commit, replaced each time, so the repository doesn't keep growing.
+          blob=$(git hash-object -w data/state.enc)
+          tree=$(printf '100644 blob %s\tstate.enc\n' "$blob" | git mktree)
+          git push --force origin "$(git commit-tree "$tree" -m 'Encrypted history'):refs/heads/state"
+      - name: Report a failed email
+        if: steps.email.outcome == 'failure'
+        run: echo "The password email failed. It will be tried again at the next update." && exit 1

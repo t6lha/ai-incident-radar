@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>AI Incident Radar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23b3235b' d='M1 9h3v6H1zM6 1h3v14H6zM11 6h3v9h-3z'/></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <p class="brand">AI Incident Radar</p>
+  <p id="updated" class="updated" role="status"></p>
+</header>
+<form id="lock" class="lock">
+  <h1>Enter today’s password</h1>
+  <p>A new password is emailed every day at about 06:00 South African time. Yesterday’s stops working once it is sent.</p>
+  <label for="pw">Password</label>
+  <div class="row"><input id="pw" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button id="open" type="submit">Unlock</button></div>
+  <label class="check"><input id="show" type="checkbox"> Show password</label>
+  <p id="lockmsg" role="alert"></p>
+</form>
+<main id="main" hidden>
+  <h1 id="summary">Latest AI hacks and outages</h1>
+  <ul class="legend" id="legend"></ul>
+  <section aria-labelledby="h-sectors">
+    <h2 id="h-sectors" class="sr">Sectors</h2>
+    <div id="sectors" class="sectors"></div>
+    <p id="learning" class="note"></p>
+  </section>
+  <section aria-labelledby="h-services">
+    <h2 id="h-services">AI services right now</h2>
+    <ul id="services" class="services"></ul>
+  </section>
+  <section aria-labelledby="h-feed">
+    <h2 id="h-feed">Incidents</h2>
+    <div class="filters">
+      <label class="search">Search <input id="q" type="search" placeholder="Company, attack or source" autocomplete="off"></label>
+      <label>Type <select id="type"><option value="attacks">All attacks</option><option value="">Attacks and outages</option></select></label>
+      <label>Sector <select id="sector"><option value="">All sectors</option></select></label>
+      <label>Period <select id="period"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="0">Everything saved</option></select></label>
+      <label class="check"><input id="hideUnverified" type="checkbox"> Hide unverified</label>
+    </div>
+    <p id="count" class="note" role="status"></p>
+    <ol id="feed" class="feed"></ol>
+    <button id="more" type="button" hidden>Show more incidents</button>
+  </section>
+  <section aria-labelledby="h-about" class="about">
+    <div>
+      <h2 id="h-about">How to read this</h2>
+      <dl>
+        <dt>Confirmed</dt><dd>Comes from a government cyber agency or the affected service’s own status page.</dd>
+        <dt>Reported</dt><dd>Covered by a news outlet, security site or incident database.</dd>
+        <dt>Unverified</dt><dd>So far seen only as a link shared on social media.</dd>
+      </dl>
+      <p>Software sorts these headlines by fixed rules, so types, sectors and severity are estimates and some will be wrong. X, LinkedIn, Facebook and private groups can’t be read. A quiet sector here isn’t proof that nothing happened.</p>
+      <p id="correct"></p>
+    </div>
+    <div>
+      <h2>Source health</h2>
+      <p id="health" class="note"></p>
+      <ul id="sources" class="sources"></ul>
+    </div>
+  </section>
+</main>
+<noscript><p class="note">This page needs JavaScript to show incidents.</p></noscript>
+<script src="app.js" type="module"></script>
+</body>
+</html>
