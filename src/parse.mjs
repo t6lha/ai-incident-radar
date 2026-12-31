@@ -48,6 +48,12 @@ export function parseStatus(json, { base, only } = {}) {
     .map(i => item(i.name, `${base}/incidents/${i.id}`, i.started_at || i.created_at, '', {
       impact: i.impact, resolvedAt: toDate(i.resolved_at) })));
 }
+const AI_PRODUCT = /\b(AI|LLM|MCP|LiteLLM|Langflow|LangChain|Ollama|Copilot|MLflow|Ray|ComfyUI|Gradio|Hugging ?Face|Dify|Flowise|n8n|vLLM|ChatGPT|Claude|Gemini|Cursor)\b/;
+export function parseKev(json) {
+  if (!Array.isArray(json?.vulnerabilities)) throw new Error('CISA list format changed');
+  return valid(json.vulnerabilities.filter(v => AI_PRODUCT.test(`${v.vendorProject} ${v.product}`))
+    .map(v => item(`${v.vulnerabilityName} is being exploited (${v.cveID})`, `https://nvd.nist.gov/vuln/detail/${v.cveID}`, v.dateAdded)));
+}
 export function parseHN(json) {
   if (!Array.isArray(json?.hits)) throw new Error('Hacker News format changed');
   return valid(json.hits.filter(h => h.url && h.points >= 3).map(h => item(h.title, h.url, h.created_at)));

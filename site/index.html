@@ -10,7 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23b3235b' d='M1 9h3v6H1zM6 1h3v14H6zM11 6h3v9h-3z'/></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header class="top">
@@ -27,7 +27,18 @@
 </form>
 <main id="main" hidden>
   <h1 id="summary">Latest AI hacks and outages</h1>
-  <ul class="legend" id="legend"></ul>
+  <form id="filters" class="filterbar" aria-label="Filter the whole dashboard">
+    <div id="types" class="types" role="group" aria-label="Types shown"></div>
+    <div class="filters">
+      <label class="search">Search <input id="q" type="search" placeholder="Company, attack or source" autocomplete="off"></label>
+      <label>Period <select id="period"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">Everything saved</option></select></label>
+      <label>Sector <select id="sector"><option value="">All sectors</option></select></label>
+      <label>Severity <select id="severity"><option value="">Any severity</option><option value="critical">Critical only</option><option value="high">High and critical</option></select></label>
+      <label>Trust <select id="trust"><option value="">Any trust level</option><option value="reported">Hide unverified</option><option value="confirmed">Confirmed only</option></select></label>
+      <label>Source <select id="source"><option value="">All sources</option></select></label>
+      <button id="clear" type="button" disabled>Clear filters</button>
+    </div>
+  </form>
   <section aria-labelledby="h-sectors">
     <h2 id="h-sectors" class="sr">Sectors</h2>
     <div id="sectors" class="sectors"></div>
@@ -39,14 +50,8 @@
   </section>
   <section aria-labelledby="h-feed">
     <h2 id="h-feed">Incidents</h2>
-    <div class="filters">
-      <label class="search">Search <input id="q" type="search" placeholder="Company, attack or source" autocomplete="off"></label>
-      <label>Type <select id="type"><option value="attacks">All attacks</option><option value="">Attacks and outages</option></select></label>
-      <label>Sector <select id="sector"><option value="">All sectors</option></select></label>
-      <label>Period <select id="period"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="0">Everything saved</option></select></label>
-      <label class="check"><input id="hideUnverified" type="checkbox"> Hide unverified</label>
-    </div>
-    <p id="count" class="note" role="status"></p>
+    <div class="sorting"><p id="count" class="note" role="status"></p>
+      <label>Sort by <select id="sort"><option value="new">Newest</option><option value="sev">Most severe</option><option value="rep">Most reported</option></select></label></div>
     <ol id="feed" class="feed"></ol>
     <button id="more" type="button" hidden>Show more incidents</button>
   </section>
@@ -69,6 +74,6 @@
   </section>
 </main>
 <noscript><p class="note">This page needs JavaScript to show incidents.</p></noscript>
-<script src="app.js" type="module"></script>
+<script src="app.js?v=2" type="module"></script>
 </body>
 </html>

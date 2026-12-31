@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { SOURCES } from './sources.mjs';
-import { classify } from './classify.mjs';
-import { mergeItems, sectorStats } from './merge.mjs';
+import { classify, RULES } from './classify.mjs';
+import { learnNames, mergeItems, sectorStats } from './merge.mjs';
 
 const OUT = new URL('../data/data.json', import.meta.url), TMP = new URL('../data/data.json.tmp', import.meta.url);
 const MAX_BYTES = 12e6, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -16,9 +16,9 @@ async function getOnce(url) {
   if (body.length > MAX_BYTES) throw new Error('Response too large');
   return body;
 }
-async function read(source) {
+async function read(source, urls = source.urls) {
   const items = [], errors = []; let ok = 0;
-  for (const [n, url] of source.urls.entries()) {
+  for (const [n, url] of urls.entries()) {
     if (n && source.gapMs) await sleep(source.gapMs);
     try { const body = await get(url, source.gapMs); items.push(...source.parse(source.json ? JSON.parse(body) : body)); ok++; }
     catch (e) { if (process.env.DEBUG) console.error(source.name, e.cause ?? e.message); errors.push(e.name === 'TimeoutError' ? 'Timed out' : e instanceof SyntaxError ? 'Unexpected response' : e.message); }
@@ -32,7 +32,13 @@ let old = { incidents: [], sources: [], startedAt: now.toISOString() };
 try { old = JSON.parse(await readFile(OUT, 'utf8')); }
 catch (e) { if (e.code !== 'ENOENT') throw e; } // never overwrite history we failed to read
 
-const results = await Promise.all(SOURCES.map(async s => ({ s, ...(await read(s)) })));
+if (old.rules !== RULES) old.incidents = old.incidents.filter(i => i.status);
+const caughtUp = new Set(old.caughtUp ?? []);
+const results = await Promise.all(SOURCES.map(async s => {
+  const deep = s.catchUp && !caughtUp.has(s.id), r = await read(s, deep ? s.catchUp : s.urls);
+  if (deep && !r.error && !r.partial) caughtUp.add(s.id);
+  return { s, ...r };
+}));
 const found = [];
 const sources = results.map(({ s, items, error, partial }) => {
   let kept = 0;
@@ -40,14 +46,14 @@ const sources = results.map(({ s, items, error, partial }) => {
     const c = classify(i, s);
     if (!c) continue;
     kept++;
-    found.push({ ...i, ...c, sourceId: s.id, sourceName: s.name, kind: s.kind, status: s.status, logged: s.logged, group: s.group?.(i) });
+    found.push({ ...i, ...c, sourceId: s.id, sourceName: s.name, kind: s.kind, status: s.status, logged: s.logged, solo: s.exploited, group: s.group?.(i) });
   }
   const prev = old.sources.find(x => x.id === s.id);
   return { id: s.id, name: s.name, kind: s.kind, status: !!s.status, ok: !error, partial, error, read: items.length, kept, lastOk: error ? prev?.lastOk ?? null : now.toISOString() };
 });
-const incidents = mergeItems(old.incidents, found, now);
+const incidents = mergeItems(old.incidents, found, now, learnNames(results.flatMap(r => r.items.map(i => i.title))));
 const repo = process.env.GITHUB_REPOSITORY;
-const data = { emailedDay: old.emailedDay, updatedAt: now.toISOString(), startedAt: old.startedAt, repoUrl: repo ? `https://github.com/${repo}` : null, sectors: sectorStats(incidents, old.startedAt, now), sources, incidents };
+const data = { emailedDay: old.emailedDay, rules: RULES, caughtUp: [...caughtUp], updatedAt: now.toISOString(), startedAt: old.startedAt, repoUrl: repo ? `https://github.com/${repo}` : null, sectors: sectorStats(incidents, old.startedAt, now), sources, incidents };
 await mkdir(new URL('.', OUT), { recursive: true });
 await writeFile(TMP, JSON.stringify(data, null, 1));
 await rename(TMP, OUT);

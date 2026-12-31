@@ -38,3 +38,11 @@ Reading every platform; paid APIs; AI-model sorting; accounts or alerts.
 - A new 20-character password daily at 06:00 South African time, derived from `SITE_SECRET`, emailed through Resend.
 - If a secret is missing or encryption fails, nothing is published.
 - Saved history is encrypted with a separate key on the `state` branch, one commit, replaced each time.
+
+## Wider data and whole-page filters (requested 2026-12-31)
+
+- 98 sources (was 31), covering sector press, government, South Africa, security research, CISA's exploited-flaws list and more AI status pages. Vendor blogs and general agency feeds use the strict rules.
+- Up to a year of history, limited by how far back each source goes. GDELT does one three-month catch-up, repeated until it succeeds in full.
+- `RULES` in `src/classify.mjs`: raise it after changing rules. Saved news is then dropped and re-read under the new rules, so anything that has since left its feed is lost.
+- Stories naming the same victim within five days merge. Names are learned from how headlines are capitalised.
+- All filters (type, search, period, sector, severity, trust, source) drive the headline, tiles, bars and list through one function. Service status always shows the present. Outages start switched off.

@@ -22,7 +22,7 @@ test('re-reading a source adds nothing, and picks up the resolution', () => {
   assert.equal(b.length, 1); assert.equal(b[0].sources.length, 1); assert.equal(b[0].resolvedAt, '2026-12-29T12:00:00.000Z');
 });
 test('old items are not ingested', () => {
-  assert.equal(mergeItems([], [it('x', 'https://a.com', { date: '2026-08-01T00:00:00.000Z' })], now).length, 0);
+  assert.equal(mergeItems([], [it('x', 'https://a.com', { date: '2025-08-01T00:00:00.000Z' })], now).length, 0);
 });
 test('trust: social alone is unverified, news is reported, official is confirmed', () => {
   assert.equal(trustOf([{ kind: 'social' }, { kind: 'social' }]), 'unverified');
@@ -51,4 +51,12 @@ test('unrelated scams sharing only generic words stay apart', () => {
 test('live: ByteDance and Allstate duplicates merge; database log dates are treated as approximate', () => {
   assert.equal(mergeItems([], [it('Critical ByteDance AI Agent Vulnerability Exploited in Attacks', 'https://a.com/1'), it('Hackers exploit critical RCE flaw in ByteDance AI agent', 'https://b.com/2')], now).length, 1);
   assert.equal(mergeItems([], [it('Allstate finally admits massive tech outage was caused by AI-driven cyberattacks', 'https://a.com/1', { date: '2026-12-15T00:00:00.000Z' }), it('Allstate suffers multiday tech outage ahead of Thanksgiving', 'https://b.com/2', { logged: true })], now).length, 1);
+});
+test('same named victim within days merges, using names learned from all headlines', async () => {
+  const { learnNames } = await import('../src/merge.mjs');
+  const names = learnNames(['Hackers forced Ivanti to shut its cloud service', 'Some attackers hit Wyoming state systems this week', 'China blamed after hackers hit Microsoft systems', 'the escalation continues', 'NemesIIS Attacks Escalate Again']);
+  assert.ok(names.has('ivanti') && names.has('wyoming')); assert.ok(!names.has('china') && !names.has('microsoft') && !names.has('escalate'));
+  const go = (a, b, o) => mergeItems([], [it(a, 'https://a.com/1'), it(b, 'https://b.com/2', o)], now, names).length;
+  assert.equal(go('Ivanti down and out after AI-powered attack', 'Ivanti suspends ITSM cloud services after AI-enabled attacker steals credentials'), 1);
+  assert.equal(go('Ivanti down and out after AI-powered attack', 'Ivanti hit again by AI-driven attack', { date: '2026-11-01T00:00:00.000Z' }), 2);
 });

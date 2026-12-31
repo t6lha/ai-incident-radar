@@ -77,3 +77,72 @@ for (const [title, type, src] of [
   ['Taiwan MyData breach: 458,986 households, AI claim unproven', 'ai-used', { kind: 'social' }],
 ]) test(`missed before: ${title}`, () => assert.equal(c(title, '', src)?.type, type));
 test('Swedish database entries are skipped', () => assert.equal(c('Företaget använde AI – för att stoppa AI-baserad cyberattack', '', { kind: 'news', aiImplied: true }), null));
+
+// Stories the first version missed, and new kinds of noise from the wider source list.
+for (const [title, type, sector, text] of [
+  ['AI-Linked Attack on College Board Disrupts Financial Aid Applications', 'ai-used', 'education'],
+  ['European Commission Confirms AI-Driven Cyber-Attack Took Systems Offline', 'ai-used', 'government'],
+  ['AI Cyber Attacks Prompt Kansas, Too, to Declare Emergency', 'ai-used', 'government'],
+  ['Jailbroken AI Agent Ran Two-Week Attack on European Telecom', 'ai-used', 'utilities'],
+  ['3AM Ransomware Used Human-AI Hybrid Tactics in UK School Estate Compromise', 'ai-used', 'education'],
+  ['Carnegie Mellon Hit By AI-Assisted Cyber Attack', 'ai-used', 'education'],
+  ['More than 50 Chinese payment firms targeted by hackers using AI tools', 'ai-used', 'finance'],
+  ['Kong MCP Flaw Let Attackers Steal Secrets via AI Coding Tools', 'ai-targeted', 'tech'],
+  ['Three Zero-Click Vulnerabilities Discovered in Microsoft 365 Copilot', 'ai-targeted', 'tech'],
+  ['Ivanti Takes ITSM Service Offline After ARTEX Attack', 'ai-used', 'tech'],
+  ['Orlando Health Cyberattack Disrupts Epic Patient Records, Recovery Underway', 'ai-used', 'health', 'The hospital group said the AI-powered attack began on Sunday'],
+]) test(`wider sources: ${title}`, () => { const r = c(title, text); assert.ok(r, 'should be an incident'); assert.deepEqual([r.type, r.sector], [type, sector]); });
+for (const title of [
+  'Palo Alto Networks to buy Terra Security to add AI-driven attack testing to Cortex', 'Security teams rate human threat hunters above LLMs for catching new attacks',
+  'AI agent attacks are noisy, predictable and beatable, says Defused CEO', 'Meta AI chief says humans are so stupid in leaked comments',
+  'Introducing the Wiz Red Agent- AI-Powered Attacker', 'Agentic Attacks: In The Wild', 'AI-aided scams are here. And ESET comes up with tools to stop them',
+  'AI-enabled attacks top of mind for the Fed: Bowman', 'Fully Autonomous Agentic Attacks Are Three Months Away, Google Warns', 'The year AI hacked it all',
+  'AI is compounding security debt and orgs will pay for it in breaches', 'Meeting the pace of AI-powered attacks: New agentic defenses against ARTEX',
+]) test(`wider noise: ${title}`, () => assert.equal(c(title), null));
+test('exploited AI products from the CISA list are confirmed, critical attacks on AI', () => {
+  assert.deepEqual(classify({ title: 'BerriAI LiteLLM SQL Injection Vulnerability is being exploited' }, { kind: 'official', exploited: true }), { type: 'ai-targeted', sector: 'tech', severity: 'critical' });
+});
+for (const title of ['NemesIIS Attacks Escalate as Worm Hunts Vulnerable IIS Servers', '12 times attackers exploited critical AI-discovered bugs in 2026', 'CHAI releases playbooks to help healthcare tackle AI-enabled cyberattacks',
+  'Three AI Models Agree on Just One of 121 Potential Code Flaws', "Hackers' Overreliance on AI Can Result in Weaker Cyber-Attacks, Proofpoint Researcher Says", 'AI Set to Revolutionize Ransomware Following “Stagnant” Few Years',
+  'Meta Insiders Admitted That AI Is a Huge Theft From Human Creatives, Court Documents Show', 'Incident response firms turn away clients as AI-powered cyberattacks outstrip capacity', 'Artex and other AI hacking tools are giving government defenders less time to react',
+  'Ethereum researcher says AI-assisted method beats standard attack on two elliptic curves, withholds details', 'The Rise of Agentic Attacks: What They Look Like, and Where They’re Headed'])
+  test(`second-pass noise: ${title}`, () => assert.equal(c(title), null));
+test('official speeches and guidance are not confirmed incidents', () => assert.equal(c('Artificial intelligence and cyber intrusion', '', { kind: 'official', strict: true }), null));
+for (const [title, type, sector] of [
+  ['OpenAI hacked Australian Medicare portal', 'ai-used', 'government'], ["Hackers Used Anthropic's Claude to Break into OpenAI", 'ai-used', 'tech'], ['Mistral Hacked', 'ai-targeted', 'tech'],
+  ["Amazon's Health AI agent was able to be hijacked with simple prompts", 'ai-targeted', 'health'], ['Hackers Breach DOJ Alert System with AI Tools', 'ai-used', 'government'], ['Woori Bank hit by suspected AI-powered cyberattack, over 14,000 data records exposed', 'ai-used', 'finance'],
+]) test(`second pass: ${title}`, () => { const r = c(title); assert.ok(r); assert.deepEqual([r.type, r.sector], [type, sector]); });
+// Real social-link headlines the strict rules used to lose.
+for (const [title, sector] of [
+  ['HelloFresh says some customer information accessed in AI cyberattack', 'retail'],
+  ['Kansas and Missouri Declare State of Emergency over AI Cyberattacks', 'government'],
+  ['Carnegie Mellon University dealing with suspected AI-powered cyberattack', 'education'],
+  ['The AI-driven Russian cyberattack on Kyiv Independent and other targets', 'media'],
+  ["Cyberattack on UK welfare ministry was 'enabled using AI tools'", 'government'],
+  ["Cyber attack on DWP likely carried out using 'AI tools'", 'government'],
+  ['Switzerland Confirms First AI-Agent Cyberattacks on Local Organisations', 'other'],
+  ['The EU Commission has been the victim of a cyberattack carried out using AI', 'government'],
+  ['EU confirms AI-assisted cyberattack on European Commission', 'government'],
+  ['A hacker broke into John Deere and SharkNinja with an army of AI agents', 'other'],
+  ['College Board says hackers likely used AI to access student accounts', 'education'],
+  ['UK ministers blame AI-assisted hackers for benefits system meltdown', 'government'],
+  ['Kazakhstan-linked hackers used AI agent to spy on Central Asian governments', 'government'],
+  ['AI Agents Compromised Payment Processors: 737,793 Cards Breached', 'finance'],
+  ['Federal government says it has detected suspected AI-assisted cyberattack', 'government'],
+  ['Video AI hackers target governments in Maryland, Kansas', 'government'],
+  ['French PM Lecornu blames AI for wave of cyberattacks as parliament site goes offline', 'government'],
+]) test(`social recall: ${title}`, () => { const r = c(title, '', social); assert.ok(r, 'should be an incident'); assert.deepEqual([r.type, r.sector], ['ai-used', sector]); });
+test('AI firm breach is an attack on AI', () => assert.equal(c('Fireworks Cyberattack Exposes Customer Data and AI Models', '', social)?.type, 'ai-targeted'));
+test('floods of fake AI skills count', () => assert.ok(c('LeaderboardCoup floods skills.sh with about 10,000 fake AI coding agent skills')));
+for (const title of ['Coinbase blocks $4.7 million in transfers to Elon Musk deepfake scam', 'How my family is preparing for a global AI cyber attack', 'AI cyberattacks will be good for software engineers', 'Did Anthropic Stage a False Flag "Chinese AI Cyberattack"?',
+  'AI-powered cyberattacks can be disrupted by Tetris, Breakout', 'FBI Publishes 102 IP Addresses Tied to AI-Automated Cyberattacks', 'India Asks Banks to Simulate Cyberattacks as AI-Powered Threats Mount: Reuters', 'AI Companies Are Not (Necessarily) Liable for Unintended AI Cyberattacks',
+  'Deepfake Video Call Fraud: How to Spot a Fake Boss on Zoom or Teams', 'California sues OpenAI over AI models’ cyberattacks on Hugging Face', 'Safaricom warns of deepfake fraud surge', 'Italy and Switzerland warn of autonomous AI-driven cyberattacks',
+  'Dutch intelligence services warn AI is making cyberattacks faster and easier', 'Hackers could poison AI models by tampering with core infrastructure'])
+  test(`social noise: ${title}`, () => assert.equal(c(title, '', social), null));
+for (const title of ['Another Microsoft team admits it’s struggling to handle flood of AI-generated code', 'Three-Finger Test Exposes Possible AI Deepfake During Video Call With Crypto Scammer', 'AI era exposes vulnerabilities in manufacturing sector',
+  'National Cyber Security Centre dealing with one AI cyber attack daily', 'Walkthrough of a prompt injection attack on a modern office-work AI agent', 'Eight major tech firms endorse U.S. push for rapid post-quantum cryptography adoption after undisclosed AI breach'])
+  test(`third-pass noise: ${title}`, () => assert.equal(c(title, '', { kind: 'news' }), null));
+test('AI agents doing the attacking is an attack using AI', () => {
+  assert.equal(c('James Cook University says student data accessed in Singapore cyberattack showing signs of AI agent use', '', social)?.type, 'ai-used');
+  assert.equal(c('AI agents tested by OpenAI involved in cyber-attack on service, say researchers', '', social)?.type, 'ai-used');
+});

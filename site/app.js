@@ -11,31 +11,59 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let data, shown = PAGE;
 
+const RANK = { critical: 3, high: 2, medium: 1, low: 0 };
+const PERIOD = { 1: ['in the last 24 hours', 24, 'hour'], 7: ['in the last 7 days', 7, 'day'], 30: ['in the last 30 days', 30, 'day'], 90: ['in the last 90 days', 30, '3 days'], 0: ['in the past year', 52, 'week'] };
+const SELECTS = ['sector', 'severity', 'trust', 'source'];
+const types = new Set(['ai-used', 'ai-targeted']); // outages start switched off: they outnumber attacks and would bury them
+const val = id => $(id).value;
+const filtered = () => SELECTS.some(id => val(id)) || val('q').trim() !== '' || val('period') !== '30' || types.size !== 2 || types.has('outage');
+
+// Every part of the dashboard counts through this, so they can't disagree. `skip` leaves one filter out.
+function matches(i, skip) {
+  const p = +val('period') || 365, q = val('q').trim().toLowerCase(), sev = val('severity'), trust = val('trust'), src = val('source');
+  return (skip === 'type' || types.has(i.type)) && (skip === 'sector' || !val('sector') || i.sector === val('sector'))
+    && Date.now() - new Date(i.date) < p * DAY && (!sev || RANK[i.severity] >= RANK[sev])
+    && (!trust || i.trust === 'confirmed' || (trust === 'reported' && i.trust === 'reported'))
+    && (!src || i.sources.some(s => s.id === src))
+    && (!q || [i.title, i.service, ...i.sources.flatMap(s => [s.title, s.name, s.url])].join(' ').toLowerCase().includes(q));
+}
 function header() {
-  const week = data.incidents.filter(i => Date.now() - new Date(i.date) < 7 * DAY);
-  const outages = week.filter(i => i.type === 'outage').length;
-  $('summary').textContent = `${plural(week.length - outages, 'AI attack')} and ${plural(outages, 'outage')} picked up in the last 7 days`;
+  const list = data.incidents.filter(i => matches(i)), outages = list.filter(i => i.type === 'outage').length;
+  const parts = [];
+  if (types.has('ai-used') || types.has('ai-targeted')) parts.push(plural(list.length - outages, 'AI attack'));
+  if (types.has('outage')) parts.push(plural(outages, 'outage'));
+  const sector = data.sectors.find(s => s.id === val('sector'))?.name;
+  $('summary').textContent = `${parts.join(' and ')} ${PERIOD[val('period')][0]}${sector ? `: ${sector}` : ''}`;
   const stale = Date.now() - new Date(data.updatedAt) > 3 * 36e5;
   $('updated').textContent = stale ? `Not updating: last checked ${ago(data.updatedAt)}` : `Checked ${ago(data.updatedAt)}`;
   $('updated').classList.toggle('stale', stale);
 }
+function typeButtons() {
+  for (const b of $('types').children) {
+    const t = b.dataset.type;
+    b.setAttribute('aria-pressed', types.has(t));
+    b.lastChild.textContent = data.incidents.filter(i => i.type === t && matches(i, 'type')).length;
+  }
+  $('clear').disabled = !filtered();
+}
 function sectors() {
-  $('legend').replaceChildren(...Object.entries(TYPES).map(([k, v]) => el('li', { className: k }, v)));
-  const now = new Date(data.updatedAt);
-  const grid = Object.fromEntries(data.sectors.map(s => [s.id, Array.from({ length: 30 }, () => ({}))]));
-  for (const i of data.incidents) { const a = Math.floor((now - new Date(i.date)) / DAY); const g = grid[i.sector]?.[29 - Math.max(0, a)]; if (g) g[i.type] = (g[i.type] ?? 0) + 1; }
-  $('sectors').replaceChildren(...data.sectors.map(s => {
+  const [words, bars, unit] = PERIOD[val('period')], days = +val('period') || 365;
+  const list = data.incidents.filter(i => matches(i, 'sector')), plain = !['severity', 'trust', 'source'].some(val) && !val('q').trim();
+  for (const s of data.sectors) {
+    const b = [...$('sectors').children].find(x => x.dataset.id === s.id), mine = list.filter(i => i.sector === s.id);
+    const grid = Array.from({ length: bars }, () => ({}));
+    for (const i of mine) { const g = grid[bars - 1 - Math.min(bars - 1, Math.max(0, Math.floor((Date.now() - new Date(i.date)) / (days * DAY / bars))))]; g[i.type] = (g[i.type] ?? 0) + 1; }
     // Each tile has its own scale, so a busy sector doesn't flatten the rest.
-    const max = Math.max(4, ...s.days);
-    const trace = el('div', { className: 'trace', ariaHidden: 'true' }, ...grid[s.id].map(d => el('span', {}, ...Object.keys(TYPES).filter(t => d[t]).map(t => { const b = el('i', { className: t }); b.style.height = `${d[t] / max * 100}%`; return b; }))));
-    const state = { above: 'Above normal this week', normal: 'Normal for this sector', learning: 'in the last 7 days' }[s.state];
-    const b = el('button', { type: 'button', className: 'tile' }, el('span', { className: 'name' }, s.name), el('span', { className: 'n' }, String(s.last7)), el('span', { className: `state ${s.state}` }, state), trace);
-    b.dataset.id = s.id;
-    b.onclick = () => { $('sector').value = $('sector').value === s.id ? '' : s.id; if ($('sector').value) $('type').value = ''; shown = PAGE; feed(); $('h-feed').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
-    return b;
-  }));
+    const max = Math.max(4, ...grid.map(g => Object.values(g).reduce((x, y) => x + y, 0)));
+    const above = plain && s.state === 'above';
+    b.setAttribute('aria-pressed', s.id === val('sector'));
+    b.children[1].textContent = mine.length;
+    b.children[2].textContent = above ? 'Above normal this week' : words;
+    b.children[2].classList.toggle('above', above);
+    b.children[3].replaceChildren(...grid.map(d => el('span', {}, ...Object.keys(TYPES).filter(t => d[t]).map(t => { const x = el('i', { className: t }); x.style.height = `${d[t] / max * 100}%`; return x; }))));
+  }
   const ready = new Date(+new Date(data.startedAt) + 14 * DAY);
-  $('learning').textContent = `Counts cover the last 7 days and bars the last 30, each sector on its own scale. ` + (Date.now() < ready ? `“Above normal” starts on ${ready.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, once there are two weeks of history to compare with.` : '');
+  $('learning').textContent = `Each bar is one ${unit}, and each sector has its own scale. Select a sector to filter by it. `.replace('one 3 days', '3 days') + (Date.now() < ready ? `“Above normal” starts on ${ready.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, once there are two weeks of history to compare with.` : '');
 }
 function services() {
   $('services').replaceChildren(...data.sources.filter(s => s.status).map(s => {
@@ -43,12 +71,6 @@ function services() {
     const st = !s.ok ? ['unknown', 'can’t check'] : open ? ['down', 'open incident'] : ['up', 'no open incident'];
     return el('li', {}, el('b', {}, s.name), ' ', el('span', { className: st[0] }, open && s.ok ? link(open.sources[0].url, st[1]) : st[1]));
   }));
-}
-function matches(i) {
-  const t = $('type').value, p = +$('period').value, q = $('q').value.trim().toLowerCase();
-  return (!t || (t === 'attacks' ? i.type !== 'outage' : i.type === t)) && (!$('sector').value || i.sector === $('sector').value)
-    && (!p || Date.now() - new Date(i.date) < p * DAY) && (!$('hideUnverified').checked || i.trust !== 'unverified')
-    && (!q || [i.title, ...i.sources.flatMap(s => [s.title, s.name, s.url])].join(' ').toLowerCase().includes(q));
 }
 function row(i) {
   const d = new Date(i.date), main = i.sources[0];
@@ -64,11 +86,39 @@ function row(i) {
     el('div', {}, el('h3', {}, link(main.url, i.status ? `${i.service}: ${i.title}` : i.title)), el('p', { className: 'facts' }, ...facts), from));
 }
 function feed() {
-  const list = data.incidents.filter(matches);
+  const list = data.incidents.filter(i => matches(i)), sort = val('sort');
+  if (sort === 'sev') list.sort((a, b) => RANK[b.severity] - RANK[a.severity] || new Date(b.date) - new Date(a.date));
+  if (sort === 'rep') list.sort((a, b) => b.sources.length - a.sources.length || new Date(b.date) - new Date(a.date));
   $('count').textContent = `${plural(list.length, 'incident')} found`;
-  $('feed').replaceChildren(...(list.length ? list.slice(0, shown).map(row) : [el('li', { className: 'empty' }, 'No incidents match these filters. Try a longer period or clear the search.')]));
+  $('feed').replaceChildren(...(list.length ? list.slice(0, shown).map(row) : [el('li', { className: 'empty' }, 'No incidents match these filters. Try a longer period, or clear the filters.')]));
   $('more').hidden = list.length <= shown;
-  for (const b of $('sectors').children) b.setAttribute('aria-pressed', b.dataset.id === $('sector').value);
+}
+const draw = () => { header(); typeButtons(); sectors(); feed(); };
+const change = () => { shown = PAGE; if (data) draw(); };
+function build() {
+  $('types').replaceChildren(...Object.entries(TYPES).map(([k, v]) => {
+    const b = el('button', { type: 'button', className: k }, v, ' ', el('b'));
+    b.dataset.type = k;
+    b.onclick = () => { if (!types.has(k)) types.add(k); else if (types.size > 1) types.delete(k); change(); };
+    return b;
+  }));
+  $('sectors').replaceChildren(...data.sectors.map(s => {
+    const b = el('button', { type: 'button', className: 'tile' }, el('span', { className: 'name' }, s.name), el('span', { className: 'n' }), el('span', { className: 'state' }), el('div', { className: 'trace', ariaHidden: 'true' }));
+    b.dataset.id = s.id;
+    b.onclick = () => { $('sector').value = val('sector') === s.id ? '' : s.id; change(); };
+    return b;
+  }));
+  $('sector').replaceChildren(el('option', { value: '' }, 'All sectors'), ...data.sectors.map(s => el('option', { value: s.id }, s.name)));
+}
+function sourceList() {
+  const was = val('source'), used = new Set(data.incidents.flatMap(i => i.sources.map(s => s.id)));
+  const group = (label, test) => { const g = el('optgroup', { label }, ...data.sources.filter(s => used.has(s.id) && test(s)).sort((a, b) => a.name.localeCompare(b.name)).map(s => el('option', { value: s.id }, s.name))); return g.children.length ? g : null; };
+  $('source').replaceChildren(...[el('option', { value: '' }, 'All sources'), group('Government', s => s.kind === 'official' && !s.status), group('News and research', s => s.kind === 'news'), group('Social media', s => s.kind === 'social'), group('AI service status', s => s.status)].filter(Boolean));
+  $('source').value = was; if ($('source').selectedIndex < 0) $('source').value = '';
+}
+function reset() {
+  for (const id of [...SELECTS, 'q']) $(id).value = '';
+  $('period').value = '30'; types.clear(); types.add('ai-used').add('ai-targeted');
 }
 function health() {
   const bad = data.sources.filter(s => !s.ok);
@@ -84,17 +134,13 @@ async function fetchSealed() {
   return res.json();
 }
 function show() {
-  if (!filled) {
-    $('type').append(...Object.entries(TYPES).map(([value, t]) => el('option', { value }, t)));
-    $('sector').append(...data.sectors.map(s => el('option', { value: s.id }, s.name)));
-    filled = true;
-  }
-  header(); sectors(); services(); feed(); health();
+  if (!filled) { build(); filled = true; }
+  sourceList(); draw(); services(); health();
   $('lock').hidden = true; $('main').hidden = false;
 }
 function lock(message) {
-  password = null; data = undefined;
-  for (const id of ['summary', 'updated', 'legend', 'sectors', 'learning', 'services', 'count', 'feed', 'sources', 'health', 'correct']) $(id).replaceChildren();
+  password = null; data = undefined; filled = false; reset();
+  for (const id of ['summary', 'updated', 'types', 'source', 'sectors', 'learning', 'services', 'count', 'feed', 'sources', 'health', 'correct']) $(id).replaceChildren();
   $('main').hidden = true; $('lock').hidden = false; $('pw').value = ''; $('lockmsg').textContent = message;
 }
 $('lock').addEventListener('submit', async e => {
@@ -114,7 +160,12 @@ async function refresh() {
   let sealed; try { sealed = await fetchSealed(); } catch { header(); return; } // offline: keep the page, let its age show
   try { data = await unlock(sealed, password); show(); } catch { lock('The password has changed. Enter the one from today’s email.'); }
 }
-for (const id of ['q', 'type', 'sector', 'period', 'hideUnverified']) $(id).addEventListener('input', () => { shown = PAGE; if (data) feed(); });
+for (const id of ['q', 'period', 'sort', ...SELECTS]) $(id).addEventListener('input', () => {
+  if (id === 'source' && data.sources.find(s => s.id === val('source'))?.status) types.add('outage'); // status pages only report outages
+  change();
+});
+$('filters').addEventListener('submit', e => e.preventDefault());
+$('clear').onclick = () => { reset(); change(); $('q').focus(); };
 $('more').onclick = () => { const at = shown; shown += PAGE; feed(); $('feed').children[at]?.querySelector('a')?.focus(); };
 setInterval(refresh, 5 * 6e4);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

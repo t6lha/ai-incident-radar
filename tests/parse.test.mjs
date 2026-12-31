@@ -46,3 +46,8 @@ test('social posts use only the linked article card, never the post text', () =>
 test('GDELT dates parse', () => {
   assert.equal(parseGdelt({ articles: [{ title: 'T', url: 'https://n.com', seendate: '20261220T101500Z' }] })[0].date, '2026-12-20T10:15:00.000Z');
 });
+test('CISA exploited list keeps only AI products', async () => {
+  const { parseKev } = await import('../src/parse.mjs');
+  const r = parseKev({ vulnerabilities: [{ cveID: 'CVE-1', vendorProject: 'BerriAI', product: 'LiteLLM', vulnerabilityName: 'BerriAI LiteLLM SQL Injection Vulnerability', dateAdded: '2026-05-08' }, { cveID: 'CVE-2', vendorProject: 'Cisco', product: 'IOS', vulnerabilityName: 'Cisco IOS Flaw', dateAdded: '2026-05-08' }] });
+  assert.equal(r.length, 1); assert.match(r[0].title, /LiteLLM.*CVE-1/); assert.match(r[0].url, /CVE-1/);
+});
