@@ -46,3 +46,10 @@ Reading every platform; paid APIs; AI-model sorting; accounts or alerts.
 - `RULES` in `src/classify.mjs`: raise it after changing rules. Saved news is then dropped and re-read under the new rules, so anything that has since left its feed is lost.
 - Stories naming the same victim within five days merge. Names are learned from how headlines are capitalised.
 - All filters (type, search, period, sector, severity, trust, source) drive the headline, tiles, bars and list through one function. Service status always shows the present. Outages start switched off.
+
+## Followed accounts (requested 2026-12-31)
+
+- X is left out: its official access is paid, scraping breaks its rules, and the owner chose not to spend.
+- Instead, 35 security reporters, researchers and newsrooms are followed on Bluesky and Mastodon. Bluesky accounts must be verified or use their own website as the handle; beware of parodies and "{bot}" mirrors.
+- Links they share are judged like news headlines. Their own words count only as a plain statement that something happened. Everything stays Unverified until news or an official source has it.
+- Posts deleted at the source are removed here, and people who opted out of public display are not quoted.

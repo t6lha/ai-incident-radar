@@ -146,3 +146,19 @@ test('AI agents doing the attacking is an attack using AI', () => {
   assert.equal(c('James Cook University says student data accessed in Singapore cyberattack showing signs of AI agent use', '', social)?.type, 'ai-used');
   assert.equal(c('AI agents tested by OpenAI involved in cyber-attack on service, say researchers', '', social)?.type, 'ai-used');
 });
+const followed = { kind: 'social', followed: true };
+const said = title => classify({ title, text: title, post: true, url: 'https://bsky.app/profile/x/post/1' }, followed);
+for (const t of ['Retirement services giant Athene disclosed an AI-assisted security breach today', 'DoorDash has confirmed a data breach during November; said hackers used AI tools to gain access to information about its customers'])
+  test(`followed post counts: ${t}`, () => assert.equal(said(t)?.type, 'ai-used'));
+for (const t of ['Unfortunately our manhole has been penetrated by a high sophisticated threat actor using AI attack tools. Our systems are down', 'Shot: "We were hit by a sophisticated AI-accelerated cyberattack"', 'The cybersecurity industry needs to calm down. There is no cyber AI apocalypse. There is a lot of crying wolf about outages',
+  'Do you use the Radar MCP server? It now exposes normalization parameters', '-Security flaw impacts 283 keyboard vendors -Dutch STD testing service taken offline after hack -Google releases Gemini 5', 'Hot take: ARTEX is only an issue if you have remotely exploitable vulnerabilities',
+  "There's going to be a huge market for PR firms who help tech firms spin outages as credibly \"not due to AI.\""])
+  test(`followed post is chatter: ${t.slice(0, 50)}`, () => assert.equal(said(t), null));
+for (const t of ['Hackers exploit critical RCE flaw in ByteDance AI agent', 'AI-Powered ARTEX attacks target US chipmakers, federal agencies', 'Orlando Health confirms AI-powered ARTEX cyberattack', 'Anthropic caught Russia-linked spies using Claude in hacking operations'])
+  test(`followed link counts: ${t}`, () => assert.ok(c(t, '', followed)));
+for (const t of ['Weekly Update 525: AI Data Breach Hyperbole', "Hey, AI labs. We have something you need and this time you can't steal it", 'Here’s all the times AI has gone rogue and hacked other companies', 'OpenAI Gets Sued Over the Hugging Face Hack', 'Alabama launches investigation into OpenAI’s hack of Hugging Face', 'AI Scammers Are Better at Building Trust Than Humans', 'I Built an AI That Builds Zero Day Exploits', 'Irregular faces criticism over ‘spin’ in AI hacking postmortem', 'Meta AI boss apologises for using slur and calling humans stupid in leaked audio'])
+  test(`followed link is commentary: ${t.slice(0, 50)}`, () => assert.equal(c(t, '', followed), null));
+for (const t of ['The Machine-Speed Mismatch: Closing the Gap Between AI Attackers and Defenders', 'Open-weight models as good as frontier LLMs for diagnosing outages', '‘No One Can Hack Microfilm:’ Kodak Resurrects 500-Year Analog Archival Format Amid AI Threat', 'Chinese open-weight AI model matches Anthropic’s Mythos at hacking, UK tests find',
+  "Who's legally to blame for Anthropic and OpenAI's autonomous AI hacks? It's complicated", 'NemesIIS — the first real and impactful AI assisted security vulnerability', 'Chinese AI Video Generators Unleash a Flood of New Nonconsensual Porn'])
+  test(`followed link is not an incident: ${t.slice(0, 50)}`, () => assert.equal(c(t, '', followed), null));
+test('a chatbot helping an attacker is an attack using AI', () => assert.equal(c('Claude Helped a Hacker Find a Way to Issue Tickets to Almost Every US Music Festival', '', followed)?.type, 'ai-used'));

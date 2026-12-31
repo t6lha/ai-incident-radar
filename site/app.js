@@ -74,7 +74,7 @@ function services() {
 }
 function row(i) {
   const d = new Date(i.date), main = i.sources[0];
-  const label = s => s.kind === 'social' ? `${new URL(s.url).hostname.replace(/^www\./, '')} via ${s.name}` : s.name;
+  const label = s => s.post ? s.name : s.kind === 'social' ? `${new URL(s.url).hostname.replace(/^www\./, '')} via ${s.name}` : s.name;
   const name = data.sectors.find(s => s.id === i.sector)?.name;
   const facts = [el('span', { className: `kind ${i.type}` }, TYPES[i.type]), el('span', {}, name), el('span', { className: `sev-${i.severity}` }, `${cap(i.severity)} severity`), el('span', { className: `trust-${i.trust}` }, cap(i.trust))];
   if (i.status) facts.push(el('span', {}, i.resolvedAt ? `Resolved after ${span(new Date(i.resolvedAt) - d)}` : 'Not marked resolved'));

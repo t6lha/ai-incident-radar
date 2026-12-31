@@ -7,6 +7,7 @@ const decode = s => s
   .replace(/&#(\d+);/g, (_, d) => codePoint(+d))
   .replace(/&([a-z]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? m);
 const uncdata = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, x) => x);
+const SITE_TAIL = /\s+[|]\s+(?:TechCrunch|WIRED|The Verge|Ars Technica|Reuters|The Record[^|]*)\s*$/;
 export const plain = (s = '') => decode(decode(uncdata(String(s))).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 
 export function safeUrl(u) {
@@ -22,7 +23,7 @@ export function toDate(s, now = new Date()) {
   const d = new Date(s);
   return isNaN(d) || d - now > 864e5 ? null : d.toISOString();
 }
-const item = (title, url, date, text = '', extra = {}) => ({ title: plain(title).slice(0, 220), url: safeUrl(url), date: toDate(date), text: plain(text).slice(0, 600), ...extra });
+const item = (title, url, date, text = '', extra = {}) => ({ title: plain(title).replace(SITE_TAIL, '').slice(0, 220), url: safeUrl(url), date: toDate(date), text: plain(text).slice(0, 600), ...extra });
 const valid = list => list.filter(i => i.title && i.url && i.date);
 
 export function parseFeed(xml) {
@@ -65,6 +66,27 @@ export function parseBluesky(json) {
 export function parseMastodon(json) {
   if (!Array.isArray(json)) throw new Error('Mastodon format changed');
   return valid(json.map(p => item(p.card?.title, p.card?.url, p.created_at, p.card?.description)));
+}
+// Followed accounts: a shared link counts as that article; otherwise the post's own words, linked to the post.
+const words = s => { const t = plain(s).replace(/https?:\/\/\S+|\b[\w-]+(?:\.[\w-]+)+\/\S*/g, '').replace(/(?:\s*#\w+)+\s*$/, '').replace(/\s+/g, ' ').trim(); return t.length > 200 ? t.slice(0, 200).replace(/\s\S*$/, '…') : t; };
+const person = (name, fallback) => (name ?? '').replace(/:\w+:|\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '').replace(/\s+/g, ' ').trim() || fallback;
+export function parseBlueskyFeed(json) {
+  if (!Array.isArray(json?.feed)) throw new Error('Bluesky format changed');
+  return valid(json.feed.filter(f => !f.reason && !f.post?.record?.reply).map(({ post: p }) => {
+    const e = p.record?.embed?.external ?? p.record?.embed?.media?.external, by = person(p.author.displayName, p.author.handle);
+    if (e?.title) return item(e.title, e.uri, p.record.createdAt, e.description, { by });
+    if (p.author.labels?.some(l => l.val === '!no-unauthenticated')) return {}; // asked not to be shown to the public
+    return item(words(p.record?.text), `https://bsky.app/profile/${p.author.handle}/post/${p.uri.split('/').pop()}`, p.record?.createdAt, p.record?.text, { by, post: true });
+  }));
+}
+export function parseMastodonFeed(json) {
+  if (!Array.isArray(json)) throw new Error('Mastodon format changed');
+  return valid(json.filter(p => !p.reblog && p.visibility === 'public').map(p => {
+    const by = person(p.account.display_name, p.account.acct);
+    if (p.card?.title) return item(p.card.title, p.card.url, p.created_at, p.card.description, { by });
+    if (p.account.noindex || p.spoiler_text) return {};
+    return item(words(p.content), p.url, p.created_at, p.content, { by, post: true });
+  }));
 }
 export function parseGdelt(json) {
   return valid((json?.articles ?? []).map(a => item(String(a.title).replace(/ ([?!.,:;%])/g, '$1').replace(/(\w) - (\w)/g, '$1-$2'), a.url, String(a.seendate).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, '$1-$2-$3T$4:$5:$6Z'))));

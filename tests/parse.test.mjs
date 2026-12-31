@@ -51,3 +51,23 @@ test('CISA exploited list keeps only AI products', async () => {
   const r = parseKev({ vulnerabilities: [{ cveID: 'CVE-1', vendorProject: 'BerriAI', product: 'LiteLLM', vulnerabilityName: 'BerriAI LiteLLM SQL Injection Vulnerability', dateAdded: '2026-05-08' }, { cveID: 'CVE-2', vendorProject: 'Cisco', product: 'IOS', vulnerabilityName: 'Cisco IOS Flaw', dateAdded: '2026-05-08' }] });
   assert.equal(r.length, 1); assert.match(r[0].title, /LiteLLM.*CVE-1/); assert.match(r[0].url, /CVE-1/);
 });
+test('followed Bluesky accounts: link cards, own words, no replies, reposts or opted-out text', async () => {
+  const { parseBlueskyFeed } = await import('../src/parse.mjs');
+  const post = (text, o = {}, author = {}) => ({ post: { uri: 'at://did:plc:abc/app.bsky.feed.post/xyz', author: { handle: 'k.com', displayName: 'Kev 🎄', ...author }, record: { text, createdAt: '2026-12-30T10:00:00Z', ...o.record } }, ...o.outer });
+  const r = parseBlueskyFeed({ feed: [
+    post('Attackers used AI to hit a bank. More soon https://t.co/x #infosec'),
+    post('look', { record: { embed: { external: { uri: 'https://news.com/a', title: 'Bank hacked with AI' } } } }),
+    post('repost', { outer: { reason: { $type: 'app.bsky.feed.defs#reasonRepost' } } }),
+    post('reply', { record: { reply: {} } }),
+    post('private words', {}, { labels: [{ val: '!no-unauthenticated' }] }),
+  ] });
+  assert.equal(r.length, 2);
+  assert.deepEqual([r[0].title, r[0].url, r[0].by, r[0].post], ['Attackers used AI to hit a bank. More soon', 'https://bsky.app/profile/k.com/post/xyz', 'Kev', true]);
+  assert.deepEqual([r[1].title, r[1].url, !!r[1].post], ['Bank hacked with AI', 'https://news.com/a', false]);
+});
+test('followed Mastodon accounts: own words only if not opted out or behind a warning', async () => {
+  const { parseMastodonFeed } = await import('../src/parse.mjs');
+  const p = (o, a) => ({ url: 'https://m.s/@k/1', created_at: '2026-12-30T10:00:00Z', visibility: 'public', content: '<p>AI worm hits hospitals <a href="https://x.y">https://x.y/z</a></p>', account: { display_name: 'Kev :verified:', acct: 'k', ...a }, ...o });
+  const r = parseMastodonFeed([p(), p({}, { noindex: true }), p({ spoiler_text: 'cw' }), p({ visibility: 'unlisted' }), p({ reblog: {} })]);
+  assert.equal(r.length, 1); assert.deepEqual([r[0].title, r[0].by], ['AI worm hits hospitals', 'Kev']);
+});

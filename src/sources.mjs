@@ -1,4 +1,4 @@
-import { parseFeed, parseStatus, parseHN, parseBluesky, parseMastodon, parseGdelt, parseKev } from './parse.mjs';
+import { parseFeed, parseStatus, parseHN, parseBluesky, parseMastodon, parseGdelt, parseKev, parseBlueskyFeed, parseMastodonFeed } from './parse.mjs';
 // kind decides trust: official = confirmed, news = reported, social = unverified.
 // Google News and Bing are left out on purpose: their feed terms allow personal use only.
 const rss = (id, name, url, kind = 'news', extra = {}) => ({ id, name, kind, urls: [url], parse: x => parseFeed(x), ...extra });
@@ -110,6 +110,27 @@ export const SOURCES = [
       .map(x => `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${q(x)}&sort=latest&lang=en&limit=100`) },
   { id: 'mastodon', name: 'Mastodon', kind: 'social', json: true, parse: parseMastodon,
     urls: ['deepfake', 'promptinjection', 'aisecurity'].map(x => `https://mastodon.social/api/v1/timelines/tag/${x}?limit=40`) },
+  // People and newsrooms worth following. Bluesky: verified by Bluesky, or their own website is the handle. Mastodon: long-standing accounts.
+  { id: 'people-bsky', name: 'Followed on Bluesky', platform: 'Bluesky', kind: 'social', followed: true, json: true, parse: parseBlueskyFeed,
+    urls: ['doublepulsar.com', 'bleepingcomputer.com', 'zackwhittaker.com', 'lorenzofb.bsky.social', 'campuscodi.risky.biz', 'agreenberg.bsky.social', 'simonwillison.net', 'troyhunt.com', 'alexmartin.bsky.social', 'ncsc.gov.uk', 'malwaretech.com', 'lhn.bsky.social', 'raphae.li', 'greynoise.io', 'netblocks.org', '404media.co', 'techcrunch.com', 'theregister.com', 'metacurity.com', 'caseynewton.bsky.social', 'radar.cloudflare.com']
+      .map(x => `https://api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${x}&filter=posts_no_replies&limit=100`) },
+  { id: 'people-mastodon', name: 'Followed on Mastodon', platform: 'Mastodon', kind: 'social', followed: true, json: true, parse: parseMastodonFeed,
+    urls: [ // server/account number, from /api/v1/accounts/lookup?acct=name
+      'cyberplace.social/109387499752708037', // Kevin Beaumont
+      'infosec.exchange/109309085032209441', // BleepingComputer
+      'infosec.exchange/109292943884713975', // Brian Krebs
+      'mastodon.social/109246358402616382', // Zack Whittaker
+      'infosec.exchange/109322763164014554', // Joseph Cox
+      'mastodon.social/198226', // Catalin Cimpanu
+      'infosec.exchange/109390159086385467', // Dan Goodin
+      'infosec.exchange/109358833367138068', // Shadowserver
+      'infosec.exchange/109243347114375182', // Will Dormann
+      'mastodon.social/109301561821223073', // NetBlocks
+      'infosec.exchange/109304295394845752', // DataBreaches.net
+      'infosec.exchange/109243688522761749', // Metacurity
+      'infosec.exchange/109525075562824431', // Jake Williams
+      'infosec.exchange/109287162176762744', // GreyNoise
+    ].map(x => { const [host, n] = x.split('/'); return `https://${host}/api/v1/accounts/${n}/statuses?exclude_replies=true&exclude_reblogs=true&limit=40`; }) },
   status('openai', 'OpenAI', 'https://status.openai.com'),
   status('claude', 'Claude', 'https://status.claude.com'),
   status('perplexity', 'Perplexity', 'https://status.perplexity.com'),

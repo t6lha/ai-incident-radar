@@ -29,6 +29,17 @@ export function learnNames(titles) {
 const sharesName = (a, b, names) => { const y = new Set(words(b).map(w => w.toLowerCase())); return words(a).some(w => names.has(w.toLowerCase()) && y.has(w.toLowerCase())); };
 export const trustOf = sources => sources.some(s => s.kind === 'official') ? 'confirmed' : sources.some(s => s.kind === 'news') ? 'reported' : 'unverified';
 
+// Followed accounts are re-read each time. A post missing from the stretch we can see was deleted, so it goes here too.
+export function dropDeleted(incidents, items, sourceId) {
+  const urls = new Set(items.map(i => i.url)), oldest = {};
+  for (const i of items) if (!oldest[i.by] || i.date < oldest[i.by]) oldest[i.by] = i.date;
+  return incidents.flatMap(i => {
+    const sources = i.sources.filter(s => !(s.id === sourceId && s.post && s.date > (oldest[s.by] ?? '9999') && !urls.has(s.url)));
+    if (sources.length === i.sources.length) return [i];
+    return sources.length ? [{ ...i, sources, title: sources.some(s => s.title === i.title) ? i.title : sources[0].title, trust: trustOf(sources) }] : [];
+  });
+}
+
 export function mergeItems(existing, items, now = new Date(), names = new Set()) {
   const incidents = existing.map(i => ({ ...i, sources: [...i.sources] })).filter(i => now - new Date(i.date) < KEEP_DAYS * DAY);
   const byUrl = new Map(incidents.flatMap(i => i.sources.map(s => [canonical(s.url), i])));
@@ -37,7 +48,7 @@ export function mergeItems(existing, items, now = new Date(), names = new Set())
   for (const it of [...items].sort((a, b) => order[a.kind] - order[b.kind] || a.date.localeCompare(b.date))) {
     if (now - new Date(it.date) > INGEST_DAYS * DAY) continue;
     const key = canonical(it.url);
-    const src = { id: it.sourceId, name: it.sourceName, kind: it.kind, title: it.title, url: it.url, date: it.date };
+    const src = { id: it.sourceId, name: it.sourceName, kind: it.kind, title: it.title, url: it.url, date: it.date, ...(it.by && { by: it.by }), ...(it.post && { post: true }) };
     const known = byUrl.has(key);
     let inc = byUrl.get(key) ?? (it.group && incidents.find(i => i.group === it.group));
     if (known) {

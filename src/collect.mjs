@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { SOURCES } from './sources.mjs';
 import { classify, RULES } from './classify.mjs';
-import { learnNames, mergeItems, sectorStats } from './merge.mjs';
+import { dropDeleted, learnNames, mergeItems, sectorStats } from './merge.mjs';
 
 const OUT = new URL('../data/data.json', import.meta.url), TMP = new URL('../data/data.json.tmp', import.meta.url);
 const MAX_BYTES = 12e6, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -39,6 +39,7 @@ const results = await Promise.all(SOURCES.map(async s => {
   if (deep && !r.error && !r.partial) caughtUp.add(s.id);
   return { s, ...r };
 }));
+for (const r of results) if (r.s.followed) old.incidents = dropDeleted(old.incidents, r.items, r.s.id);
 const found = [];
 const sources = results.map(({ s, items, error, partial }) => {
   let kept = 0;
@@ -46,7 +47,7 @@ const sources = results.map(({ s, items, error, partial }) => {
     const c = classify(i, s);
     if (!c) continue;
     kept++;
-    found.push({ ...i, ...c, sourceId: s.id, sourceName: s.name, kind: s.kind, status: s.status, logged: s.logged, solo: s.exploited, group: s.group?.(i) });
+    found.push({ ...i, ...c, sourceId: s.id, sourceName: i.by ? `${i.by} on ${s.platform}` : s.name, kind: s.kind, status: s.status, logged: s.logged, solo: s.exploited, group: s.group?.(i) });
   }
   const prev = old.sources.find(x => x.id === s.id);
   return { id: s.id, name: s.name, kind: s.kind, status: !!s.status, ok: !error, partial, error, read: items.length, kept, lastOk: error ? prev?.lastOk ?? null : now.toISOString() };

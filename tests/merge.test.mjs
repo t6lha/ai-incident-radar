@@ -60,3 +60,13 @@ test('same named victim within days merges, using names learned from all headlin
   assert.equal(go('Ivanti down and out after AI-powered attack', 'Ivanti suspends ITSM cloud services after AI-enabled attacker steals credentials'), 1);
   assert.equal(go('Ivanti down and out after AI-powered attack', 'Ivanti hit again by AI-driven attack', { date: '2026-11-01T00:00:00.000Z' }), 2);
 });
+test('a followed post that was deleted leaves the site; older or backed-up ones stay', async () => {
+  const { dropDeleted } = await import('../src/merge.mjs');
+  const s = (url, date, o) => ({ id: 'p', by: 'Kev', post: true, kind: 'social', title: 'post', url, date, ...o });
+  const inc = (...sources) => ({ title: sources[0].title, sources });
+  const seen = [{ by: 'Kev', post: true, url: 'https://b/2', date: '2026-12-20' }];
+  const r = dropDeleted([inc(s('https://b/gone', '2026-12-25')), inc(s('https://b/2', '2026-12-20')), inc(s('https://b/old', '2026-01-01')),
+    inc(s('https://b/gone2', '2026-12-25'), { id: 'n', kind: 'news', title: 'News', url: 'https://n', date: '2026-12-25' })], seen, 'p');
+  assert.deepEqual(r.map(i => [i.sources[0].url, i.title]), [['https://b/2', 'post'], ['https://b/old', 'post'], ['https://n', 'News']]);
+  assert.equal(r[2].trust, 'reported');
+});
